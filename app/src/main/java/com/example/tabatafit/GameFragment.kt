@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.tabatafit.camera.CameraHelper
+import com.tabatafit.core.ExerciseDetector
 import com.tabatafit.core.MusicManager
 import com.tabatafit.core.SquatDetector
 import com.tabatafit.core.TabataTimer
@@ -38,7 +39,7 @@ class GameFragment : Fragment() {
     // 核心元件
     private lateinit var tabataTimer: TabataTimer
     private lateinit var musicManager: MusicManager
-    private lateinit var squatDetector: SquatDetector
+    private lateinit var exerciseDetector: ExerciseDetector
     private lateinit var cameraHelper: CameraHelper
 
     // ── 相機權限請求 ──────────────────────────────────────
@@ -65,7 +66,7 @@ class GameFragment : Fragment() {
         tabataTimer  = TabataTimer()
         musicManager = MusicManager(requireContext())
 
-        squatDetector = SquatDetector(
+        exerciseDetector = SquatDetector(
             onSquatCompleted = {
                 // 深蹲完成：通知 Timer 計次
                 tabataTimer.onSquatCompleted()
@@ -210,7 +211,7 @@ class GameFragment : Fragment() {
         cameraHelper = CameraHelper(
             lifecycleOwner = viewLifecycleOwner,
             previewView    = binding.cameraPreview,
-            squatDetector  = squatDetector,
+            exerciseDetector = exerciseDetector,
             onPoseOverlay  = { pose ->
                 // 將骨架傳給 OverlayView 繪製（需搭配 PoseOverlayView）
                 requireActivity().runOnUiThread {

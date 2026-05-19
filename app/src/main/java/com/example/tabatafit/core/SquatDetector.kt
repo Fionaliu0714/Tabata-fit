@@ -20,7 +20,7 @@ import kotlin.math.sqrt
 class SquatDetector(
     private val onSquatCompleted: () -> Unit,
     private val onPostureFeedback: (String) -> Unit = {}
-) {
+) : ExerciseDetector {
 
     // ── 偵測閾值 ──────────────────────────────────────────
     companion object {
@@ -40,7 +40,7 @@ class SquatDetector(
     /**
      * 每幀呼叫此函式，傳入 ML Kit 的 Pose 物件
      */
-    fun processFrame(pose: Pose) {
+    override fun processFrame(pose: Pose) {
         frameCount++
 
         // 取得左腿三個關節
@@ -151,7 +151,7 @@ class SquatDetector(
     }
 
     /** 重置偵測器狀態（切換回合時使用） */
-    fun reset() {
+    override fun reset() {
         currentPhase = SquatPhase.STANDING
         lastKneeAngle = 180f
         frameCount = 0

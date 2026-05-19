@@ -10,7 +10,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
-import com.tabatafit.core.SquatDetector
+import com.tabatafit.core.ExerciseDetector
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -27,7 +27,7 @@ import java.util.concurrent.Executors
 class CameraHelper(
     private val lifecycleOwner: LifecycleOwner,
     private val previewView: PreviewView,
-    private val squatDetector: SquatDetector,
+    private val exerciseDetector: ExerciseDetector,
     private val onPoseOverlay: (com.google.mlkit.vision.pose.Pose) -> Unit = {}
 ) {
 
@@ -99,7 +99,7 @@ class CameraHelper(
         poseDetector?.process(inputImage)
             ?.addOnSuccessListener { pose ->
                 // 傳給 SquatDetector 分析角度
-                squatDetector.processFrame(pose)
+                exerciseDetector.processFrame(pose)
                 // 傳給 UI 繪製骨架 overlay
                 onPoseOverlay(pose)
             }
