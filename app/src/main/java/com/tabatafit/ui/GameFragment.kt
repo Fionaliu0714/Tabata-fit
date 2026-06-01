@@ -3,6 +3,8 @@ package com.tabatafit.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,12 +14,13 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.tabatafit.camera.CameraHelper
-import com.tabatafit.core.ExerciseDetector
-import com.tabatafit.core.MusicManager
-import com.tabatafit.core.SquatDetector
-import com.tabatafit.core.TabataTimer
-import com.tabatafit.core.TabataTimer.Phase
 import com.tabatafit.databinding.FragmentGameBinding
+import com.tabatafit.game.TabataTimer
+import com.tabatafit.game.TabataTimer.Phase
+import com.tabatafit.music.MusicManager
+import com.tabatafit.vision.ExerciseDetector
+import com.tabatafit.vision.SquatDebugInfo
+import com.tabatafit.vision.SquatDetector
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -33,6 +36,10 @@ import kotlinx.coroutines.launch
  */
 class GameFragment : Fragment() {
 
+    companion object {
+        private const val TAG = "SquatDebug"
+    }
+
     private var _binding: FragmentGameBinding? = null
     private val binding get() = _binding!!
 
@@ -41,6 +48,8 @@ class GameFragment : Fragment() {
     private lateinit var musicManager: MusicManager
     private lateinit var exerciseDetector: ExerciseDetector
     private lateinit var cameraHelper: CameraHelper
+    private var latestPostureFeedback = "等待姿勢資料"
+    private var lastDebugUiUpdateMs = 0L
 
     // ── 相機權限請求 ──────────────────────────────────────
     private val cameraPermissionLauncher = registerForActivityResult(
@@ -80,9 +89,10 @@ class GameFragment : Fragment() {
                 }
             },
             onPostureFeedback = { feedback ->
-                requireActivity().runOnUiThread {
-                    binding.postureText.text = feedback
-                }
+                latestPostureFeedback = feedback
+            },
+            onDebugUpdate = { debugInfo ->
+                updateSquatDebug(debugInfo)
             }
         )
 
@@ -196,6 +206,29 @@ class GameFragment : Fragment() {
         binding.phaseLabel.text       = ""
     }
 
+    private fun updateSquatDebug(info: SquatDebugInfo) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastDebugUiUpdateMs < 250L) return
+        lastDebugUiUpdateMs = now
+
+        val angleText = info.kneeAngle?.let { "%.1f°".format(it) } ?: "--"
+        val debugText = """
+            $latestPostureFeedback
+            angle=$angleText phase=${info.phase}
+            L=${info.leftValid}(${formatConfidence(info.leftConfidence)}) R=${info.rightValid}(${formatConfidence(info.rightConfidence)})
+            ${info.reason}
+        """.trimIndent()
+
+        Log.d(TAG, "frame=${info.frameCount} $debugText")
+        requireActivity().runOnUiThread {
+            binding.postureText.text = debugText
+        }
+    }
+
+    private fun formatConfidence(value: Float): String {
+        return "%.2f".format(value)
+    }
+
     // ── 相機初始化 ────────────────────────────────────────
 
     private fun checkCameraPermission() {
@@ -208,6 +241,7 @@ class GameFragment : Fragment() {
     }
 
     private fun initCamera() {
+        binding.postureText.text = "相機啟動中..."
         cameraHelper = CameraHelper(
             lifecycleOwner = viewLifecycleOwner,
             previewView    = binding.cameraPreview,
@@ -216,6 +250,12 @@ class GameFragment : Fragment() {
                 // 將骨架傳給 OverlayView 繪製（需搭配 PoseOverlayView）
                 requireActivity().runOnUiThread {
                     binding.poseOverlay.updatePose(pose)
+                }
+            },
+            onCameraError = { message ->
+                requireActivity().runOnUiThread {
+                    binding.postureText.text = message
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
                 }
             }
         )

@@ -1,9 +1,9 @@
-package com.tabatafit.core
+package com.tabatafit.music
 
 import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
-import com.tabatafit.core.TabataTimer.Phase
+import com.tabatafit.game.TabataTimer.Phase
 
 /**
  * 音樂管理器

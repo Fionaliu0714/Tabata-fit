@@ -1,4 +1,4 @@
-package com.tabatafit.core
+package com.tabatafit.game
 
 import android.os.CountDownTimer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +19,7 @@ class TabataTimer {
 
     // ── 常數設定 ──────────────────────────────────────────
     companion object {
-        const val WORK_DURATION_MS  = 20_000L   // 動作 20 秒
+        const val WORK_DURATION_MS  = 60_000L   // 測試版：動作 60 秒
         const val REST_DURATION_MS  = 10_000L   // 休息 10 秒
         const val TOTAL_ROUNDS      = 8         // 8 回合
     }

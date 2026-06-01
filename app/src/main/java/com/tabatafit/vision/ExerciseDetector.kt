@@ -1,4 +1,4 @@
-package com.tabatafit.core
+package com.tabatafit.vision
 
 import com.google.mlkit.vision.pose.Pose
 

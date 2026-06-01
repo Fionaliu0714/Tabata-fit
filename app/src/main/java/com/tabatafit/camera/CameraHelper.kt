@@ -10,7 +10,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
-import com.tabatafit.core.ExerciseDetector
+import com.tabatafit.vision.ExerciseDetector
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -28,14 +28,17 @@ class CameraHelper(
     private val lifecycleOwner: LifecycleOwner,
     private val previewView: PreviewView,
     private val exerciseDetector: ExerciseDetector,
-    private val onPoseOverlay: (com.google.mlkit.vision.pose.Pose) -> Unit = {}
+    private val onPoseOverlay: (com.google.mlkit.vision.pose.Pose) -> Unit = {},
+    private val onCameraError: (String) -> Unit = {}
 ) {
 
     private lateinit var cameraExecutor: ExecutorService
     private var poseDetector: PoseDetector? = null
 
     fun startCamera() {
-        cameraExecutor = Executors.newSingleThreadExecutor()
+        if (!::cameraExecutor.isInitialized || cameraExecutor.isShutdown) {
+            cameraExecutor = Executors.newSingleThreadExecutor()
+        }
 
         // 設定 ML Kit：使用高精度模式（Accurate），適合慢速動作偵測
         val options = AccuratePoseDetectorOptions.Builder()
@@ -46,8 +49,12 @@ class CameraHelper(
         // 取得 CameraProvider
         val cameraProviderFuture = ProcessCameraProvider.getInstance(previewView.context)
         cameraProviderFuture.addListener({
-            val cameraProvider = cameraProviderFuture.get()
-            bindCamera(cameraProvider)
+            try {
+                val cameraProvider = cameraProviderFuture.get()
+                bindCamera(cameraProvider)
+            } catch (e: Exception) {
+                onCameraError("相機初始化失敗：${e.localizedMessage ?: "未知錯誤"}")
+            }
         }, ContextCompat.getMainExecutor(previewView.context))
     }
 
@@ -68,19 +75,34 @@ class CameraHelper(
                 }
             }
 
-        // 前置鏡頭（使用者做深蹲時面對螢幕）
-        val cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+        val selectors = listOf(
+            CameraSelector.DEFAULT_FRONT_CAMERA to "前鏡頭",
+            CameraSelector.DEFAULT_BACK_CAMERA to "後鏡頭"
+        )
 
         try {
             cameraProvider.unbindAll()
-            cameraProvider.bindToLifecycle(
-                lifecycleOwner,
-                cameraSelector,
-                preview,
-                imageAnalysis
-            )
+            val availableCamera = selectors.firstOrNull { (selector, _) ->
+                try {
+                    cameraProvider.hasCamera(selector)
+                } catch (_: Exception) {
+                    false
+                }
+            }
+
+            if (availableCamera == null) {
+                onCameraError("找不到可用鏡頭，請檢查 emulator camera 設定或改用實體手機")
+                return
+            }
+
+            val (cameraSelector, cameraName) = availableCamera
+            cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview, imageAnalysis)
+
+            if (cameraName != "前鏡頭") {
+                onCameraError("前鏡頭不可用，已改用後鏡頭")
+            }
         } catch (e: Exception) {
-            e.printStackTrace()
+            onCameraError("相機啟動失敗：${e.localizedMessage ?: "未知錯誤"}")
         }
     }
 
@@ -112,6 +134,6 @@ class CameraHelper(
     /** 停止相機（在 onDestroy 呼叫） */
     fun shutdown() {
         poseDetector?.close()
-        cameraExecutor.shutdown()
+        if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
     }
 }
